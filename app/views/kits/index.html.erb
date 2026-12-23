@@ -1,4 +1,5 @@
-<main data-controller="studio">
+<main data-controller="studio" data-version="<%= @version %>" data-names="<%= @names.to_json %>">
+  <div id="updateNotice" hidden>Atualização disponível. Salve as alterações e baixe a captura MIDI antes de recarregar. <button id="reload">Atualizar página</button></div>
   <header>
     <strong><svg width="36" height="32" viewBox="0 0 36 32" aria-hidden="true"><path stroke="currentColor" stroke-width="4" stroke-linecap="round" d="M4 14v4m7-11v18m7-22v26m7-19v12m7-9v6"/></svg>Hammpback</strong>
     <span class="tag">ACE-3</span>

@@ -63,3 +63,5 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);height:92px;o
 .module[open]{padding-bottom:16px}
 #captureCount{color:var(--mint);font-size:14px}
 #readings{height:auto;max-height:180px;background:var(--bg);padding:12px;border-radius:8px;margin:12px 0;color:var(--mint)}
+#slot{max-width:40%}
+#updateNotice{padding:12px;background:var(--surface);border-bottom:1px solid var(--gold);color:var(--gold)}

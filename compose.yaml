@@ -5,6 +5,19 @@ services:
       - "127.0.0.1:3000:3000"
     volumes:
       - kits:/app/storage
+      - ./app:/app/app:ro
+      - ./config:/app/config:ro
+      - ./kits:/app/kits
+      - ./test:/app/test:ro
+    environment:
+      KIT_DIRECTORY: /app/kits
+    command:
+      - sh
+      - -ec
+      - |
+        bundle exec rails db:prepare
+        bundle exec rails runner 'Kit.find_each(&:export_file)'
+        exec bundle exec puma -b tcp://0.0.0.0:3000 config.ru
     init: true
 volumes:
   kits:

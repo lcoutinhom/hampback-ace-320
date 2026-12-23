@@ -11,6 +11,7 @@ app.register('studio',class extends Controller {
     this.index=12
     this.history=[]
     this.slot='1'
+    this.names=JSON.parse(this.element.dataset.names)
     this.resetCapture()
     $('resetCapture').onclick=()=>this.resetCapture()
     $('exportCapture').onclick=()=>{
@@ -24,7 +25,7 @@ app.register('studio',class extends Controller {
     this.setupPads()
     for(const [id,size] of [['slot',20],['channel',16]]){
       $(id).replaceChildren()
-      for(let i=1;i<=size;i++) $(id).add(new Option(id==='slot'?'Kit '+String(i).padStart(2,'0'):i,i))
+      for(let i=1;i<=size;i++) $(id).add(new Option(id==='slot'?this.slotName(i):i,i))
     }
     $('channel').value=10
     $('slot').onchange=()=>{
@@ -48,9 +49,30 @@ app.register('studio',class extends Controller {
     $('query').onclick=()=>this.link(true)
     this.warn=e=>{if(this.dirty){e.preventDefault();e.returnValue=true}}
     window.addEventListener('beforeunload',this.warn)
-    this.load('1')
+    $('reload').onclick=()=>window.location.reload()
+    this.poll=setInterval(()=>this.checkVersion(),4000)
+    const last=sessionStorage.getItem('hammpbackSlot')
+    this.load(/^([1-9]|1[0-9]|20)$/.test(last)?last:'1')
+  }
+  slotName(i){
+    return String(i).padStart(2,'0')+' · '+(this.names[i]||'Livre')
+  }
+  async checkVersion(){
+    if(document.hidden||this.checking) return
+    this.checking=true
+    try{
+      const response=await fetch('/',{headers:{Accept:'application/json'},cache:'no-store'})
+      if(!response.ok) return
+      const {version}=await response.json()
+      if(!version||version===this.element.dataset.version) return
+      if(this.dirty||this.busy||this.out||this.capture.length){
+        $('updateNotice').hidden=false
+      }else window.location.reload()
+    }catch{ /* A próxima consulta tenta novamente. */ }
+    finally{this.checking=false}
   }
   disconnect(){
+    clearInterval(this.poll)
     window.removeEventListener('beforeunload',this.warn)
     this.detach()
   }
@@ -125,6 +147,7 @@ app.register('studio',class extends Controller {
     $('note').value=this.current.note
   }
   lock(value){
+    this.busy=value
     $('drums').style.pointerEvents=value?'none':''
     for(const id of ['slot','save','name','editor','pads','drums','switchZone']) $(id).inert=value
   }
@@ -137,6 +160,8 @@ app.register('studio',class extends Controller {
       this.rows=kit?.zones??zones.map(([,,note])=>({note,level:100,voice:'',confirmed:false}))
       $('name').value=kit?.name??'Meu kit '+slot
       this.slot=slot
+      $('slot').value=slot
+      sessionStorage.setItem("hammpbackSlot",slot)
       this.dirty=false
       this.render()
       show('state',kit?'Kit carregado':'Novo kit')
@@ -159,8 +184,11 @@ app.register('studio',class extends Controller {
         body:JSON.stringify({name,zones:this.rows})
       })
       if(!response.ok) throw Error()
+      const {kit,exported}=await response.json()
+      this.names[this.slot]=kit.name
+      $('slot').options[Number(this.slot)-1].text=this.slotName(this.slot)
       this.dirty=false
-      show('state','Salvo no computador')
+      show('state',exported?'Salvo no SQLite e em kits/kit-'+this.slot.padStart(2,'0')+'.json':'Salvo no SQLite · cópia JSON indisponível')
     }catch{show('state','Não foi possível salvar. Tente novamente.')}
     finally{this.lock(false)}
   }

@@ -8,6 +8,9 @@ class KitsIntegrationTest < ActionDispatch::IntegrationTest
     get '/'
     assert_response :success
     assert_select '#pads'
+    get '/', as: :json
+    assert_response :success
+    assert response.parsed_body.fetch('version').present?
     rows = Array.new(17) { {note: 38, level: 75, confirmed: false, voice: 'Teste'} }
     put '/kits/1', params: {name: 'Rock', zones: rows}, as: :json
     assert_response :success

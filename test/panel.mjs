@@ -6,6 +6,7 @@ import * as drums from '../app/javascript/drums.js'
 
 class Element {
   children=[]
+  get options(){return this.children}
   style={}
   getAttribute(key){return this[key]}
   classList={toggle(){}}
@@ -21,16 +22,17 @@ elements.drums=Object.assign(new Element(),{querySelectorAll:()=>targets})
 const sent=[], kits={}
 const input={state:'connected',name:'EDRUM',open(){}}
 const output={...input,send(data){sent.push(data)}}
-let panel
+let panel, reloads=0
 const context={
-  ...drums,clearTimeout,setTimeout,Option:Element,Controller:class { get targets(){return {}} },
+  ...drums,clearTimeout,setTimeout,Option:Element,Controller:class { element={dataset:{names:"{}",version:"1"}}; get targets(){return {}} },
   Application:{start:()=>({register:(_,Studio)=>{panel=new Studio()}})},
-  window:{addEventListener(){},removeEventListener(){}},
+  sessionStorage:{getItem(){},setItem(){}},setInterval(){},clearInterval(){},
+  window:{location:{reload(){reloads++}},addEventListener(){},removeEventListener(){}},
   document:{getElementById:id=>elements[id],createElement:()=>new Element(),querySelector:()=>({content:'token'})},
   navigator:{requestMIDIAccess:async()=>({inputs:[input],outputs:[output]})},
   fetch:async(url,opts)=>{
     if(opts.body) kits[url]=JSON.parse(opts.body)
-    return {ok:true,json:async()=>({kit:structuredClone(kits[url])})}
+    return {ok:true,json:async()=>({version:"2",kit:structuredClone(kits[url]),exported:true})}
   }
 }
 vm.runInNewContext(fs.readFileSync('app/javascript/application.js','utf8').replace(/^import .*$/gm,''),context)
@@ -51,8 +53,14 @@ for(let i=0;i<17;i++){
 }
 targets[12].onclick()
 panel.tune(39)
+await panel.checkVersion()
+assert.equal(reloads,0)
+assert.equal(elements.updateNotice.hidden,false)
 await panel.save()
+assert.match(elements.state.textContent,/kit-01.json/)
+assert.match(elements.slot.options[0].text,/Meu kit 1/)
 await panel.load('2')
+assert.equal(elements.slot.value,'2')
 assert.equal(panel.current.note,38)
 await panel.load('1')
 assert.equal(panel.current.note,39)
@@ -74,3 +82,6 @@ assert.equal(panel.current.note,39)
 elements.resetCapture.onclick()
 assert.doesNotMatch(elements.readings.textContent,/CC 7/)
 panel.disconnect()
+elements.resetCapture.onclick()
+await panel.checkVersion()
+assert.equal(reloads,1)

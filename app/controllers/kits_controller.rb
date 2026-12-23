@@ -2,6 +2,11 @@ class KitsController < ActionController::Base
   protect_from_forgery with: :exception
   layout "application"
   def index
+    @version = Dir[Rails.root.join('app/**/*').to_s].filter_map do |path|
+      File.mtime(path).to_f if File.file?(path)
+    end.max.to_s
+    return render json: {version: @version} if request.format.json?
+    @names = Kit.order(:id).pluck(:id,:name).to_h
   end
 
   def show
@@ -12,7 +17,7 @@ class KitsController < ActionController::Base
     kit = Kit.find_or_initialize_by(id: params[:id])
     fields = params.permit(:name, zones: [:note, :level, :voice, :confirmed])
     if kit.update(fields.to_h)
-      render json: {kit: kit}
+      render json: {kit: kit, exported: kit.export_file}
     else
       render json: {error: "Confira o nome e as 17 zonas."}, status: 422
     end

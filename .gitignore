@@ -2,3 +2,6 @@
 /tmp/
 /storage/
 .env*
+
+/kits/*
+!/kits/.gitkeep
