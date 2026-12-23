@@ -59,3 +59,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);height:92px;o
   .slider{flex-basis:100%}#editor{position:relative}
 }
 @media(prefers-reduced-motion:reduce){button{transition:none}}
+.module{background:var(--surface);padding:8px 18px;border:1px solid var(--edge);border-radius:14px;margin:0 0 18px}
+.module[open]{padding-bottom:16px}
+#captureCount{color:var(--mint);font-size:14px}
+#readings{height:auto;max-height:180px;background:var(--bg);padding:12px;border-radius:8px;margin:12px 0;color:var(--mint)}

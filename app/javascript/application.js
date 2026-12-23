@@ -11,6 +11,16 @@ app.register('studio',class extends Controller {
     this.index=12
     this.history=[]
     this.slot='1'
+    this.resetCapture()
+    $('resetCapture').onclick=()=>this.resetCapture()
+    $('exportCapture').onclick=()=>{
+      const blob=new Blob([JSON.stringify(this.capture)],{type:'application/json'})
+      const a=document.createElement('a')
+      a.href=URL.createObjectURL(blob)
+      a.download='EDRUM-'+Date.now()+'.json'
+      a.click()
+      setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+    }
     this.setupPads()
     for(const [id,size] of [['slot',20],['channel',16]]){
       $(id).replaceChildren()
@@ -170,6 +180,30 @@ app.register('studio',class extends Controller {
       this.log('→ '+$('zone').textContent+' · '+this.current.note+' / '+speed)
     }catch{show('connection','Reconecte a EDRUM')}
   }
+  resetCapture(){
+    this.capture=[]
+    this.values=new Map()
+    show('readings','Aguardando dados da EDRUM')
+    show('captureCount','0 mensagens')
+    $('exportCapture').disabled=true
+  }
+  receive(data){
+    const [status,key,value]=data
+    if(status>=248) return
+    const ch='Canal '+((status&15)+1)+' · '
+    const version=revision(data)
+    const set=(label,v)=>this.values.set(label,v)
+    if(version) set('Identidade','DREAM · Revisão '+version)
+    else if(status===240) set('SysEx sem identificação',data.length+' bytes')
+    else if((status>>4)===12) set(ch+'Programa MIDI',key)
+    else if((status>>4)===11) set(ch+'CC '+key,value)
+    else if((status>>4)===9&&value) set(ch+'Última nota',key+' · intensidade '+value)
+    this.capture.push({time:new Date().toISOString(),bytes:Array.from(data)})
+    if(this.capture.length>500) this.capture.shift()
+    $('exportCapture').disabled=false
+    show('captureCount',this.capture.length+' de até 500 mensagens')
+    show('readings',Array.from(this.values,([k,v])=>k+'  →  '+v).join('\n')||'Mensagem sem identificação. Consulte o monitor MIDI.')
+  }
   detach(){
     clearTimeout(this.timer)
     if(this.input) this.input.onmidimessage=null
@@ -184,6 +218,7 @@ app.register('studio',class extends Controller {
       const input=find(access.inputs),out=find(access.outputs)
       if(!input||!out){show('connection','EDRUM ausente');return}
       await Promise.all([input.open(),out.open()])
+      if(!this.input||this.input.id!==input.id) this.resetCapture()
       this.detach()
       Object.assign(this,{input,out,access})
       show('connection','EDRUM conectada')
@@ -191,12 +226,13 @@ app.register('studio',class extends Controller {
       access.onstatechange=()=>{
         if([input,out].some(port=>port.state==='disconnected')){
           this.detach()
-          show('connection','EDRUM desconectada')
+          show('connection','EDRUM desconectada · leitura anterior')
           show('identity','Consulta SysEx opcional')
           $('query').disabled=true
         }
       }
       input.onmidimessage=({data})=>{
+        this.receive(data)
         const version=revision(data)
         if(version){
           clearTimeout(this.timer)

@@ -6,11 +6,17 @@
     <button id="connect" class="primary">Conectar MIDI</button>
   </header>
   <div class="bar">
-    <select id="slot" aria-label="Posição do kit"></select>
+    <select id="slot" aria-label="Posição do kit local"></select>
     <input id="name" maxlength="60" aria-label="Nome do kit" placeholder="Nome do kit">
     <small id="state" role="status">Carregando…</small>
-    <button id="save">Salvar kit</button>
+    <button id="save">Salvar kit local</button>
   </div>
+  <details class="module" open>
+    <summary>Dados recebidos do módulo · <span id="captureCount">0 mensagens</span></summary>
+    <p>Clique em Identificar no monitor MIDI para permitir SysEx. Depois troque de kit no ACE-3 e ajuste um controle por vez. Os valores abaixo são os últimos recebidos nesta conexão. A numeração MIDI pode diferir da tela do módulo.</p>
+    <pre id="readings" aria-live="polite">Aguardando dados da EDRUM</pre>
+    <div class="line"><button id="resetCapture">Limpar leitura</button><button id="exportCapture" disabled>Baixar captura MIDI (.json)</button></div>
+  </details>
   <div class="layout">
     <section>
       <div class="line"><h1>Bateria virtual</h1><span id="count"></span></div>
