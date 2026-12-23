@@ -23,7 +23,7 @@ const input={state:'connected',name:'EDRUM',open(){}}
 const output={...input,send(data){sent.push(data)}}
 let panel
 const context={
-  ...drums,clearTimeout,setTimeout,Option:Element,Controller:class {},
+  ...drums,clearTimeout,setTimeout,Option:Element,Controller:class { get targets(){return {}} },
   Application:{start:()=>({register:(_,Studio)=>{panel=new Studio()}})},
   window:{addEventListener(){},removeEventListener(){}},
   document:{getElementById:id=>elements[id],createElement:()=>new Element(),querySelector:()=>({content:'token'})},
@@ -38,7 +38,8 @@ panel.connect()
 await new Promise(resolve=>setImmediate(resolve))
 assert.equal(panel.buttons.length,17)
 elements.velocity.value=65
-await panel.link(false)
+await elements.connect.onclick()
+assert.equal(elements.connection.textContent,'EDRUM conectada')
 targets[12].onclick()
 assert.deepEqual(sent[0],[153,38,65])
 elements.switchZone.onclick()
@@ -55,7 +56,7 @@ await panel.load('2')
 assert.equal(panel.current.note,38)
 await panel.load('1')
 assert.equal(panel.current.note,39)
-await panel.link(true)
+await elements.query.onclick()
 assert.equal(sent.at(-1).join(','),'240,126,127,6,1,247')
 input.onmidimessage({data:Buffer.from('f07e7f060200200000071d29312e3134f7','hex')})
 assert.match(elements.identity.textContent,/1\.14/)

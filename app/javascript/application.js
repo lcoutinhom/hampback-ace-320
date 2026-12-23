@@ -45,8 +45,8 @@ app.register('studio',class extends Controller {
     this.detach()
   }
   setupPads(){
-    this.targets=Array.from($('drums').querySelectorAll('[data-zone]'))
-    for(const target of this.targets){
+    this.zoneElements=Array.from($('drums').querySelectorAll('[data-zone]'))
+    for(const target of this.zoneElements){
       const i=Number(target.dataset.zone)
       target.onclick=()=>this.buttons[i].onclick()
     }
@@ -90,7 +90,7 @@ app.register('studio',class extends Controller {
       button.setAttribute('aria-pressed',String(this.index===i))
       button.parentElement.classList.toggle('active',Math.floor(i/2)===Math.floor(this.index/2))
     })
-    for(const target of this.targets){
+    for(const target of this.zoneElements){
       const i=Number(target.dataset.zone)
       target.classList.toggle('playing',i===this.index)
       target.setAttribute('aria-label',this.buttons[i].getAttribute('aria-label'))
