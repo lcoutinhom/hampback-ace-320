@@ -7,58 +7,79 @@
     <button id="connect" class="primary">Conectar MIDI</button>
   </header>
   <div class="bar">
-    <select id="slot" aria-label="Posição do kit local"></select>
-    <input id="name" maxlength="60" aria-label="Nome do kit" placeholder="Nome do kit">
-    <small id="state" role="status">Carregando…</small>
-    <button id="save">Salvar kit local</button>
+    <nav aria-label="Área de trabalho">
+      <button id="kitNav" aria-controls="kitView" aria-pressed="true">Bateria</button>
+      <button id="mapNav" aria-controls="mapView" aria-pressed="false">Mapa</button>
+      <button id="midiNav" aria-controls="midiView" aria-pressed="false">MIDI</button>
+    </nav>
+    <label>Kit local<select id="slot"></select></label>
+    <label>Nome<input id="name" maxlength="60" placeholder="Nome do kit"></label>
+    <button id="save">Salvar no PC</button>
   </div>
-  <details class="module" open>
-    <summary>Dados recebidos do módulo · <span id="captureCount">0 mensagens</span></summary>
-    <p>Clique em Identificar no monitor MIDI para permitir SysEx. Depois troque de kit no ACE-3 e ajuste um controle por vez. Os valores abaixo são os últimos recebidos nesta conexão. A numeração MIDI pode diferir da tela do módulo.</p>
-    <pre id="readings" aria-live="polite">Aguardando dados da EDRUM</pre>
-    <div class="line"><button id="resetCapture">Limpar leitura</button><button id="exportCapture" disabled>Baixar captura MIDI (.json)</button></div>
-  </details>
-  <details class="module">
-    <summary>Mapa das 17 zonas · kit local</summary>
-    <p>Selecione uma linha para editar sem tocar. Um traço indica que o valor ainda não foi registrado.</p>
-    <div class="mapScroll" tabindex="0"><table id="matrix"></table></div>
-  </details>
-  <div class="layout">
+  <div class="line feedback">
+    <span id="guide" role="status">Conecte o MIDI para ouvir pelo fone do módulo. Comece com o volume baixo.</span>
+    <small id="state" role="status">Carregando…</small>
+  </div>
+  <div id="kitView" class="layout">
     <section>
       <div class="line"><h1>Bateria virtual</h1><span id="count"></span></div>
-      <p>Toque no centro ou na borda de cada peça. Comece com o volume do módulo baixo.</p>
+      <p>Toque no centro ou na borda. A área em verde é a zona selecionada.</p>
       <%= render "drums" %>
-      <div class="line" id="selection"><output id="selected"></output><button id="switchZone">Alternar zona</button></div>
-      <details><summary>Lista de zonas e notas</summary><div id="pads"></div></details>
-      <div class="line"><label>Canal <select id="channel"></select></label>
-        <label class="slider">Intensidade <input type="range" id="velocity" min="1" max="127" value="65"><output id="strength">65</output></label>
+      <div class="line" id="selection">
+        <output id="selected"></output>
+        <button id="switchZone">Alternar zona</button>
+        <button id="editZone">Editar zona</button>
       </div>
+      <details><summary>Tocar pela lista de peças</summary><div id="pads"></div></details>
     </section>
     <aside>
       <section id="editor">
-        <div class="eyebrow">Zona selecionada</div>
+        <div class="line"><div class="eyebrow">Zona selecionada</div><button id="backKit">Voltar à bateria</button></div>
         <h2 id="zone"></h2>
         <label for="note">Nota MIDI</label>
         <div class="step"><button id="minus" aria-label="Nota anterior">−</button><input id="note" type="number" min="0" max="127"><button id="plus" aria-label="Próxima nota">+</button></div>
-        <button id="play" class="primary">▶ Ouvir nota</button>
-        <button id="learn">Capturar próxima nota MIDI</button>
-        <small id="learnStatus" role="status"></small>
-        <label class="check"><input id="confirmed" type="checkbox"> Identifiquei este som</label>
-        <label class="slider">Força do teste <input id="level" type="range" min="1" max="100"><output id="gain"></output></label>
+        <label class="slider">Força da zona <input id="level" type="range" min="1" max="100"><output id="gain"></output></label>
+        <button id="play" class="primary">Ouvir no módulo</button>
+        <output id="effective" aria-live="polite"></output>
+        <label class="check"><input id="confirmed" type="checkbox"> Reconheci o som desta zona</label>
         <label for="voice">Timbre desejado</label>
-        <input id="voice" maxlength="80" placeholder="Ex. madeira, ataque seco">
-        <p>As notas iniciais são sugestões. O nível escala a força do teste. O kit fica salvo no computador.</p>
-        <details open>
-          <summary>Valores do visor · registro manual</summary>
-          <p>Copie os valores que encontrar no ACE-3. Deixe em branco os ajustes ausentes. Estes campos servem para consulta e não alteram o som.</p>
+        <input id="voice" maxlength="80" placeholder="Ex. caixa de madeira">
+        <details>
+          <summary>Ajustes do visor · <span id="noted"></span></summary>
+          <p>Anote os valores que aparecem no ACE-3. Eles ficam no kit local e não alteram o som.</p>
           <div id="settings"></div>
         </details>
-      </section>
-      <section>
-        <div class="line"><h2>Monitor MIDI</h2><button id="query" disabled>Identificar</button></div>
-        <output id="identity">Consulta SysEx opcional</output>
-        <pre id="log" role="log">Aguardando atividade</pre>
+        <details>
+          <summary>Opções de teste MIDI</summary>
+          <label class="slider">Força global <input type="range" id="velocity" min="1" max="127" value="65"><output id="strength">65</output></label>
+          <label>Canal de saída <select id="channel"></select></label>
+          <p>O canal e a força global valem só nesta sessão. Com um pad físico, você também pode capturar a nota que ele envia.</p>
+          <button id="learn">Capturar próxima nota MIDI</button>
+          <small id="learnStatus" role="status"></small>
+        </details>
       </section>
     </aside>
+  </div>
+  <section id="mapView" hidden>
+    <div class="line"><h1>Mapa do kit local</h1><label>Mostrar<select id="filter"><option value="all">Todas as zonas</option><option value="pending">Sons pendentes</option><option value="confirmed">Sons reconhecidos</option></select></label></div>
+    <p>Escolha uma zona para editar sem tocar. As colunas após “Timbre desejado” são anotações do visor.</p>
+    <div class="mapScroll" tabindex="0" aria-label="Mapa das zonas"><table id="matrix"></table></div>
+    <p id="emptyMap" hidden>Nenhuma zona neste filtro. Selecione “Todas as zonas” para ver o kit completo.</p>
+  </section>
+  <div id="midiView" class="layout" hidden>
+    <section>
+      <div class="line"><h1>Dados do módulo</h1><span id="captureCount">0 mensagens</span></div>
+      <p>Troque de kit ou ajuste um controle no ACE-3. Aqui aparecem os últimos valores recebidos nesta conexão.</p>
+      <pre id="readings" aria-live="polite">Aguardando dados da EDRUM</pre>
+      <div class="line"><button id="exportCapture" disabled>Baixar captura JSON</button><button id="resetCapture">Limpar leitura</button></div>
+    </section>
+    <section>
+      <h2>Identificação</h2>
+      <output id="identity">Permita o acesso SysEx para consultar a versão.</output>
+      <button id="query" disabled>Identificar módulo</button>
+      <h2>Histórico MIDI</h2>
+      <p>← Recebido &nbsp; → Enviado</p>
+      <pre id="log" role="log">Aguardando atividade</pre>
+    </section>
   </div>
 </main>

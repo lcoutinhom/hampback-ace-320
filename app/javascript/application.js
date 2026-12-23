@@ -32,6 +32,10 @@ app.register('studio',class extends Controller {
     }
     this.setupPads()
     this.setupMap()
+    for(const id of ['kit','map','midi']) $(id+'Nav').onclick=()=>this.navigate(id)
+    $('filter').onchange=()=>{if(this.rows) this.filterMap()}
+    $('editZone').onclick=()=>this.focusEditor()
+    $('backKit').onclick=()=>$('kitNav').focus()
     for(const [id,size] of [['slot',20],['channel',16]]){
       $(id).replaceChildren()
       for(let i=1;i<=size;i++) $(id).add(new Option(id==='slot'?this.slotName(i):i,i))
@@ -43,7 +47,10 @@ app.register('studio',class extends Controller {
     }
     $('save').onclick=()=>this.save()
     $('name').oninput=()=>this.change()
-    $('velocity').oninput=()=>show('strength',$('velocity').value)
+    $('velocity').oninput=()=>{
+      show('strength',$('velocity').value)
+      this.updateStrength()
+    }
     $('note').onchange=()=>this.tune($('note').valueAsNumber)
     $('minus').onclick=()=>this.tune(this.current.note-1)
     $('plus').onclick=()=>this.tune(this.current.note+1)
@@ -62,6 +69,32 @@ app.register('studio',class extends Controller {
     this.poll=setInterval(()=>this.checkVersion(),4000)
     const last=sessionStorage.getItem('hammpbackSlot')
     this.load(/^([1-9]|1[0-9]|20)$/.test(last)?last:'1')
+  }
+  navigate(view){
+    for(const id of ['kit','map','midi']){
+      $(id+'View').hidden=id!==view
+      $(id+'Nav').setAttribute('aria-pressed',String(id===view))
+    }
+    if(view!=='kit') this.stopLearning()
+  }
+  focusEditor(){
+    $('editor').scrollIntoView({block:'start'})
+    $('note').focus({preventScroll:true})
+  }
+  filterMap(){
+    const filter=$('filter').value
+    let visible=0
+    this.rows.forEach((row,i)=>{
+      const hidden=filter==='confirmed'?!row.confirmed:filter==='pending'&&row.confirmed
+      this.cells[i][0].parentElement.hidden=hidden
+      if(!hidden) visible++
+    })
+    $('emptyMap').hidden=visible>0
+  }
+  get speed(){return Math.max(1,Math.round(+$('velocity').value*this.current.level/100))}
+  updateStrength(){
+    show('effective','Força MIDI · '+this.speed+' / 127'+(this.speed<10?' · Som muito baixo':''))
+    $('effective').classList.toggle('quiet',this.speed<10)
   }
   slotName(i){
     return String(i).padStart(2,'0')+' · '+(this.names[i]||'Livre')
@@ -130,6 +163,11 @@ app.register('studio',class extends Controller {
         this.change()
       }
       label.append(field)
+      if(['sound','reverb','sensitivity','other'].includes(key)){
+        const title=document.createElement('h3')
+        title.textContent=({sound:'Som',reverb:'Efeitos',sensitivity:'Resposta do pad',other:'Observações'})[key]
+        $('settings').append(title)
+      }
       $('settings').append(label)
       this.fields[key]=field
     }
@@ -150,8 +188,8 @@ app.register('studio',class extends Controller {
       btn.onclick=()=>{
         this.index=i
         this.render()
-        $('editor').scrollIntoView({block:'start'})
-        $('note').focus({preventScroll:true})
+        this.navigate('kit')
+        this.focusEditor()
       }
       first.append(btn)
       tr.append(first)
@@ -205,11 +243,16 @@ app.register('studio',class extends Controller {
     show('selected',zones[this.index].slice(0,2).join(' · ')+' · '+this.current.note)
     $('switchZone').hidden=this.index===16
     if(this.index<16) show('switchZone','Tocar '+zones[this.index ^ 1][1].toLowerCase())
+    this.filterMap()
+    this.updateStrength()
+    const noted=Object.values(this.current.settings??{}).filter(value=>value.trim()).length
+    show('noted',noted?noted+' de '+Object.keys(parameters).length:'Anotar')
     show('gain',this.current.level+'%')
     show('count',this.rows.filter(r=>r.confirmed).length+'/17 identificadas')
   }
   change(){
     this.dirty=true
+    $('save').classList.toggle('primary',true)
     show('state','Alterações pendentes')
     this.refresh()
   }
@@ -239,6 +282,7 @@ app.register('studio',class extends Controller {
       $('slot').value=slot
       sessionStorage.setItem("hammpbackSlot",slot)
       this.dirty=false
+      $('save').classList.toggle('primary',false)
       this.render()
       show('state',kit?'Kit carregado':'Novo kit')
     }catch{
@@ -264,6 +308,7 @@ app.register('studio',class extends Controller {
       this.names[this.slot]=kit.name
       $('slot').options[Number(this.slot)-1].text=this.slotName(this.slot)
       this.dirty=false
+      $('save').classList.toggle('primary',false)
       show('state',exported?'Salvo no SQLite e em kits/kit-'+this.slot.padStart(2,'0')+'.json':'Salvo no SQLite · cópia JSON indisponível')
     }catch{show('state','Não foi possível salvar. Tente novamente.')}
     finally{this.lock(false)}
@@ -275,12 +320,13 @@ app.register('studio',class extends Controller {
   }
   play(){
     if(!this.out||this.out.state!=='connected'){
-      show('connection','Conecte a EDRUM')
+      show('guide','Clique em Conectar MIDI para ouvir a peça no fone do módulo.')
       return
     }
-    const speed=Math.max(1,Math.round(+$('velocity').value*this.current.level/100))
+    const speed=this.speed
     try{
       strike(this.out,+$('channel').value,this.current.note,speed)
+      show('guide','Nota '+this.current.note+' enviada · Canal '+$('channel').value+' · '+$('zone').textContent)
       this.log('→ '+$('zone').textContent+' · '+this.current.note+' / '+speed)
     }catch{show('connection','Reconecte a EDRUM')}
   }
@@ -334,11 +380,14 @@ app.register('studio',class extends Controller {
       this.detach()
       Object.assign(this,{input,out,access})
       show('connection','EDRUM conectada')
+      show('connect','Reconectar')
+      show('guide','Toque na bateria para ouvir pelo fone do módulo.')
       $('query').disabled=false
       access.onstatechange=()=>{
         if([input,out].some(port=>port.state==='disconnected')){
           this.detach()
-          show('connection','EDRUM desconectada · leitura anterior')
+          show('connection','EDRUM desconectada')
+          show('guide','Verifique o cabo USB e clique em Reconectar. A leitura anterior continua na área MIDI.')
           show('identity','Consulta SysEx opcional')
           $('query').disabled=true
         }
