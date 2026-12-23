@@ -31,3 +31,7 @@ Rascunho para aftersales@hampbackmusic.com. Nenhuma mensagem foi enviada.
 Subject: ACE-320 / ACE Drum Sound Module – USB sound bank support
 
 Hello, I have a Hampback ACE-320 with an ACE Drum Sound Module. It reports USB MIDI EDRUM (2485:4329), DREAM family bytes 00 07, member bytes 1D 29, revision 1.14. I want to load my own audio samples and play them after disconnecting the computer. Does this revision support persistent sample import or sound bank replacement via its external USB port? Is there an official editor, sound bank package, backup and recovery procedure, or a MIDI implementation chart covering SysEx and sample transfer? If only kit editing is available, can I read and save kit parameters via USB MIDI? Thank you.
+
+## Ensaio físico de 23/12/2026 às 17h39 (Brasília)
+
+O relatório local confirmou DREAM 1.14. MIDI-CI Discovery e a consulta do nome da amostra 0 ficaram sem resposta em quatro segundos cada. Os contadores do Linux passaram de 2044 para 2090 bytes enviados e de 51 para 68 recebidos, sem overruns. O acréscimo corresponde às três consultas (6 + 32 + 8 bytes) e a uma resposta de identidade de 17 bytes. Não há evidência de importação permanente via USB. O teste não avaliou escrita nem exclui um protocolo específico da Hampback.
