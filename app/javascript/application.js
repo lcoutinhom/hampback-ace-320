@@ -1,0 +1,197 @@
+import '@hotwired/turbo-rails'
+import {Application, Controller} from '@hotwired/stimulus'
+import {zones, strike, revision} from 'drums'
+
+const $ = id => document.getElementById(id)
+const show = (id,text) => { $(id).textContent=text }
+const app = Application.start()
+
+app.register('studio',class extends Controller {
+  connect(){
+    this.index=12
+    this.history=[]
+    this.slot='1'
+    this.setupPads()
+    for(const [id,size] of [['slot',20],['channel',16]]){
+      $(id).replaceChildren()
+      for(let i=1;i<=size;i++) $(id).add(new Option(id==='slot'?'Kit '+String(i).padStart(2,'0'):i,i))
+    }
+    $('channel').value=10
+    $('slot').onchange=()=>{
+      if(this.dirty&&!confirm('Descartar as alterações deste kit?')) $('slot').value=this.slot
+      else this.load($('slot').value)
+    }
+    $('save').onclick=()=>this.save()
+    $('name').oninput=()=>this.change()
+    $('velocity').oninput=()=>show('strength',$('velocity').value)
+    $('note').onchange=()=>this.tune($('note').valueAsNumber)
+    $('minus').onclick=()=>this.tune(this.current.note-1)
+    $('plus').onclick=()=>this.tune(this.current.note+1)
+    $('play').onclick=()=>this.play()
+    for(const key of ['voice','level','confirmed']){
+      $(key).oninput=e=>{
+        this.current[key]=key==='confirmed'?e.target.checked:key==='level'?+e.target.value:e.target.value
+        this.change()
+      }
+    }
+    $('connect').onclick=()=>this.link(false)
+    $('query').onclick=()=>this.link(true)
+    this.warn=e=>{if(this.dirty){e.preventDefault();e.returnValue=true}}
+    window.addEventListener('beforeunload',this.warn)
+    this.load('1')
+  }
+  disconnect(){
+    window.removeEventListener('beforeunload',this.warn)
+    this.detach()
+  }
+  setupPads(){
+    $('pads').replaceChildren()
+    let pad
+    this.buttons=zones.map(([name,part],i)=>{
+      if(i%2===0){
+        pad=document.createElement('div')
+        pad.className='pad'
+        const label=document.createElement('b')
+        label.textContent=name
+        pad.append(label)
+        $('pads').append(pad)
+      }
+      const button=document.createElement('button')
+      button.onclick=()=>{
+        this.index=i
+        this.render()
+        this.play()
+      }
+      pad.append(button)
+      return button
+    })
+  }
+  get current(){return this.rows[this.index]}
+  render(){
+    const row=this.current
+    show('zone',zones[this.index].slice(0,2).join(' · '))
+    for(const key of ['level','voice','note']) $(key).value=row[key]
+    $('confirmed').checked=row.confirmed
+    this.refresh()
+  }
+  refresh(){
+    this.buttons.forEach((button,i)=>{
+      const row=this.rows[i]
+      button.textContent=zones[i][1]+' · '+row.note+(row.confirmed?' ✓':'')
+      button.setAttribute('aria-label',zones[i][0]+' '+button.textContent)
+      button.setAttribute('aria-pressed',String(this.index===i))
+      button.parentElement.classList.toggle('active',Math.floor(i/2)===Math.floor(this.index/2))
+    })
+    show('gain',this.current.level+'%')
+    show('count',this.rows.filter(r=>r.confirmed).length+'/17 identificadas')
+  }
+  change(){
+    this.dirty=true
+    show('state','Alterações pendentes')
+    this.refresh()
+  }
+  tune(n){
+    if(Number.isInteger(n)&&n>=0&&n<=127&&n!==this.current.note){
+      this.current.note=n
+      this.current.confirmed=false
+      this.change()
+    }
+    $('note').value=this.current.note
+  }
+  lock(value){
+    for(const id of ['slot','save','name','editor','pads']) $(id).inert=value
+  }
+  async load(slot){
+    this.lock(true)
+    try{
+      const response=await fetch('/kits/'+slot,{headers:{Accept:'application/json'}})
+      if(!response.ok) throw Error()
+      const {kit}=await response.json()
+      this.rows=kit?.zones??zones.map(([,,note])=>({note,level:100,voice:'',confirmed:false}))
+      $('name').value=kit?.name??'Meu kit '+slot
+      this.slot=slot
+      this.dirty=false
+      this.render()
+      show('state',kit?'Kit carregado':'Novo kit')
+    }catch{
+      $('slot').value=this.slot
+      show('state','Falha ao carregar. Tente novamente.')
+    }finally{
+      this.lock(!this.rows)
+      $('slot').inert=false
+    }
+  }
+  async save(){
+    const name=$('name').value.trim()
+    if(!name){show('state','Informe o nome do kit');return}
+    this.lock(true)
+    try{
+      const response=await fetch('/kits/'+this.slot,{
+        method:'PUT',
+        headers:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name=csrf-token]').content},
+        body:JSON.stringify({name,zones:this.rows})
+      })
+      if(!response.ok) throw Error()
+      this.dirty=false
+      show('state','Salvo no computador')
+    }catch{show('state','Não foi possível salvar. Tente novamente.')}
+    finally{this.lock(false)}
+  }
+  log(text){
+    this.history=[text,...this.history].slice(0,30)
+    show('log',this.history.join('\n'))
+    $('log').scrollTop=0
+  }
+  play(){
+    if(!this.out||this.out.state!=='connected'){
+      show('connection','Conecte a EDRUM')
+      return
+    }
+    const speed=Math.max(1,Math.round(+$('velocity').value*this.current.level/100))
+    try{
+      strike(this.out,+$('channel').value,this.current.note,speed)
+      this.log('→ '+$('zone').textContent+' · '+this.current.note+' / '+speed)
+    }catch{show('connection','Reconecte a EDRUM')}
+  }
+  detach(){
+    clearTimeout(this.timer)
+    if(this.input) this.input.onmidimessage=null
+    if(this.access) this.access.onstatechange=null
+    this.input=this.out=this.access=null
+  }
+  async link(sysex){
+    if(!navigator.requestMIDIAccess){show('connection','Use Chrome ou Edge em localhost');return}
+    try{
+      const access=await navigator.requestMIDIAccess({sysex})
+      const find=ports=>Array.from(ports.values()).find(p=>p.state==='connected'&&/EDRUM/i.test(p.name))
+      const input=find(access.inputs),out=find(access.outputs)
+      if(!input||!out){show('connection','EDRUM ausente');return}
+      await Promise.all([input.open(),out.open()])
+      this.detach()
+      Object.assign(this,{input,out,access})
+      show('connection','EDRUM conectada')
+      $('query').disabled=false
+      access.onstatechange=()=>{
+        if([input,out].some(port=>port.state==='disconnected')){
+          this.detach()
+          show('connection','EDRUM desconectada')
+          show('identity','Consulta SysEx opcional')
+          $('query').disabled=true
+        }
+      }
+      input.onmidimessage=({data})=>{
+        const version=revision(data)
+        if(version){
+          clearTimeout(this.timer)
+          show('identity','DREAM · Revisão '+version)
+        }
+        if(data[0]<248) this.log('← '+Array.from(data.slice(0,32),n=>n.toString(16).padStart(2,'0')).join(' '))
+      }
+      if(sysex){
+        show('identity','Consultando…')
+        this.timer=setTimeout(()=>show('identity','Sem resposta em 4 s'),4000)
+        out.send([240,126,127,6,1,247])
+      }
+    }catch{show(sysex?'identity':'connection','Confira a permissão MIDI do navegador')}
+  }
+})

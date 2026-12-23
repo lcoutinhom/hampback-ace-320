@@ -1,0 +1,43 @@
+<main data-controller="studio">
+  <header>
+    <strong><svg width="36" height="32" viewBox="0 0 36 32" aria-hidden="true"><path stroke="currentColor" stroke-width="4" stroke-linecap="round" d="M4 14v4m7-11v18m7-22v26m7-19v12m7-9v6"/></svg>Hammpback</strong>
+    <span class="tag">ACE-3</span>
+    <span id="connection" role="status">Desconectado</span>
+    <button id="connect" class="primary">Conectar MIDI</button>
+  </header>
+  <div class="bar">
+    <select id="slot" aria-label="Posição do kit"></select>
+    <input id="name" maxlength="60" aria-label="Nome do kit" placeholder="Nome do kit">
+    <small id="state" role="status">Carregando…</small>
+    <button id="save">Salvar kit</button>
+  </div>
+  <div class="layout">
+    <section>
+      <div class="line"><h1>Bateria virtual</h1><span id="count"></span></div>
+      <p>Toque uma zona para ouvir e ajustar. Comece com o volume do módulo baixo.</p>
+      <div id="pads"></div>
+      <div class="line"><label>Canal <select id="channel"></select></label>
+        <label class="slider">Intensidade <input type="range" id="velocity" min="1" max="127" value="65"><output id="strength">65</output></label>
+      </div>
+    </section>
+    <aside>
+      <section id="editor">
+        <div class="eyebrow">Zona selecionada</div>
+        <h2 id="zone"></h2>
+        <label for="note">Nota MIDI</label>
+        <div class="step"><button id="minus" aria-label="Nota anterior">−</button><input id="note" type="number" min="0" max="127"><button id="plus" aria-label="Próxima nota">+</button></div>
+        <button id="play" class="primary">▶ Ouvir nota</button>
+        <label class="check"><input id="confirmed" type="checkbox"> Identifiquei este som</label>
+        <label class="slider">Nível <input id="level" type="range" min="1" max="100"><output id="gain"></output></label>
+        <label for="voice">Timbre desejado</label>
+        <input id="voice" maxlength="80" placeholder="Ex. madeira, ataque seco">
+        <p>As notas iniciais são sugestões. O nível escala a força do teste. O kit fica salvo no computador.</p>
+      </section>
+      <section>
+        <div class="line"><h2>Monitor MIDI</h2><button id="query" disabled>Identificar</button></div>
+        <output id="identity">Consulta SysEx opcional</output>
+        <pre id="log" role="log">Aguardando atividade</pre>
+      </section>
+    </aside>
+  </div>
+</main>

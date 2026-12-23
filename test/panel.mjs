@@ -1,0 +1,51 @@
+// Exercise the controller without a browser, USB hardware or network.
+import fs from 'node:fs'
+import vm from 'node:vm'
+import assert from 'node:assert/strict'
+import * as drums from '../app/javascript/drums.js'
+
+class Element {
+  children=[]
+  classList={toggle(){}}
+  append(child){ this.children.push(child);child.parentElement=this }
+  replaceChildren(){this.children=[]}
+  add(child){this.append(child)}
+  setAttribute(key,value){this[key]=value}
+}
+const html=fs.readFileSync('app/views/kits/index.html.erb','utf8')
+const elements=Object.fromEntries([...html.matchAll(/id="(\w+)"/g)].map(m=>[m[1],new Element()]))
+const sent=[], kits={}
+const input={state:'connected',name:'EDRUM',open(){}}
+const output={...input,send(data){sent.push(data)}}
+let panel
+const context={
+  ...drums,clearTimeout,setTimeout,Option:Element,Controller:class {},
+  Application:{start:()=>({register:(_,Studio)=>{panel=new Studio()}})},
+  window:{addEventListener(){},removeEventListener(){}},
+  document:{getElementById:id=>elements[id],createElement:()=>new Element(),querySelector:()=>({content:'token'})},
+  navigator:{requestMIDIAccess:async()=>({inputs:[input],outputs:[output]})},
+  fetch:async(url,opts)=>{
+    if(opts.body) kits[url]=JSON.parse(opts.body)
+    return {ok:true,json:async()=>({kit:structuredClone(kits[url])})}
+  }
+}
+vm.runInNewContext(fs.readFileSync('app/javascript/application.js','utf8').replace(/^import .*$/gm,''),context)
+panel.connect()
+await new Promise(resolve=>setImmediate(resolve))
+assert.equal(panel.buttons.length,17)
+elements.velocity.value=65
+await panel.link(false)
+panel.buttons[12].onclick()
+assert.deepEqual(sent[0],[153,38,65])
+panel.tune(39)
+await panel.save()
+await panel.load('2')
+assert.equal(panel.current.note,38)
+await panel.load('1')
+assert.equal(panel.current.note,39)
+await panel.link(true)
+assert.equal(sent.at(-1).join(','),'240,126,127,6,1,247')
+input.onmidimessage({data:Buffer.from('f07e7f060200200000071d29312e3134f7','hex')})
+assert.match(elements.identity.textContent,/1\.14/)
+panel.disconnect()
+console.log('Painel, troca de kits, notas e SysEx simulados OK')

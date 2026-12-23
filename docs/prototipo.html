@@ -1,0 +1,75 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>ACE-320 • Meu kit</title>
+<style>body{background:#10161c;color:#edf4f5;font:16px/1.55 system-ui;max-width:790px;margin:5vh auto;padding:16px}h1,output{color:#78ead0}section{background:#1b252e;padding:18px;border-radius:16px;margin:18px 0}button,input,select{background:#283847;color:white;padding:10px;border:1px solid #536574;border-radius:8px;font:inherit;min-width:0}button{cursor:pointer;color:#78ead0}label,.row{display:grid;grid-template-columns:1fr 2fr 1fr;gap:8px;align-items:center;margin:6px 0}output{display:block;overflow-wrap:anywhere}small{color:#bdccd5}</style>
+<h1>ACE-320 / Meu kit</h1>
+<p>Planeje os ajustes aqui e aplique no painel da bateria. As anotações ficam neste navegador. Nenhum ajuste é enviado por USB.</p>
+<section><button id="connect">Conectar EDRUM</button> <button disabled id="query">Consultar identidade MIDI</button>
+<output id="statusLine">Monitor desligado</output><output id="hit"></output><output id="reply"></output>
+<small>Use Chrome ou Edge. A consulta opcional pede permissão SysEx e envia apenas um pedido padrão de identificação. O módulo pode ignorá-lo.</small></section>
+<section><select id="slot" aria-label="Ficha"></select> <button id="download">Baixar ficha</button>
+<p id="tip"></p><div class="row"><b>Peça</b><b>Timbre desejado</b><b>Nível %</b></div><div id="rows"></div>
+<small>Níveis relativos sugeridos, com a caixa como referência. Os nomes descrevem o som desejado. Escolha o equivalente mais próximo no módulo.</small><output id="saved"></output></section>
+<section><h2>Teste sem pads</h2>Conecte a EDRUM e use o fone no módulo. Comece com volume baixo. Os nomes seguem o mapa padrão de bateria e podem variar no kit.
+<p>Canal <select id="channel"></select> Intensidade <input type="range" min="1" max="127" value="60" id="velocity"></p>
+<div id="pads" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px"></div><output id="played"></output></section>
+<script>
+const el=id=>document.getElementById(id), slot=el('slot')
+const base=[['Bumbo','Grave, ataque curto',95],['Caixa','Madeira, aberta',100],['Chimbal','Suave e fechado',65],['Tom 1','Agudo natural',85],['Tom 2','Médio natural',85],['Surdo','Grave encorpado',90],['Crash 1','Fino',70],['Crash 2','Escuro',70],['Ride','Definido',75]]
+for(let i=1;i<=20;i++)slot.add(new Option(i===1?'01 • Acústico natural':'Ficha '+i,i))
+let kit
+function render(){
+kit=base.map(([p,t,v])=>[p,slot.value==='1'?t:'',slot.value==='1'?v:''])
+try{kit=JSON.parse(localStorage.getItem('ace320-'+slot.value))||kit}catch{}
+el('saved').textContent=''
+el('tip').textContent='Comece pelo bumbo e pela caixa. Toque um ritmo e reduza os pratos se encobrirem a caixa. Compare com o kit original no mesmo volume.'
+el('rows').replaceChildren()
+for(const row of kit){
+const line=document.createElement('div');line.className='row';line.append(row[0])
+for(const i of [1,2]){
+const input=document.createElement('input');input.value=row[i];input.setAttribute('aria-label',row[0]+(i===1?' timbre':' nível'))
+if(i===2){input.type='number';input.min=0;input.max=100;input.step='any'}
+input.oninput=()=>{if(!input.checkValidity()){el('saved').textContent='Use 0 a 100';return}
+row[i]=input.value
+try{localStorage.setItem('ace320-'+slot.value,JSON.stringify(kit));el('saved').textContent='Salvo neste navegador'}catch{el('saved').textContent='Use Baixar ficha para guardar'}}
+line.append(input)}
+el('rows').append(line)}}
+slot.onchange=render;render()
+el('download').onclick=()=>{const a=document.createElement('a');a.href='data:text/plain;charset=utf-8,'+encodeURIComponent(kit.map(([p,t,v])=>p+' — '+t+' '+v+'%').join('\n'));a.download='ACE320-'+slot.value+'.txt';a.click()}
+let timer, midiOut
+function revision(d){
+if(d.length!==17||d[5]!==0||d[16]!==247)return ''
+const version=String.fromCharCode(...d.slice(12,16))
+return /^\d\.\d{2}$/.test(version)?'Revisão '+version+' • ':''
+}
+for(let n=1;n<=16;n++)el('channel').add(new Option(n,n,false,n===10))
+function play(note){
+if(!midiOut||midiOut.state!=='connected'){el('played').textContent='Reconecte a EDRUM';return}
+const ch=Number(el('channel').value)-1
+try{
+midiOut.send([0x90+ch,note,Number(el('velocity').value)])
+midiOut.send([0x80+ch,note,0],performance.now()+220)
+el('played').textContent='Nota enviada • '+note+' • Canal '+(ch+1)
+}catch(e){el('played').textContent=e.message}
+}
+for(const [name,n] of [['Crash',49],['Ride',51],['Chimbal',42],['Tom 1',48],['Tom 2',45],['Surdo',41],['Bumbo',36],['Caixa',38],['Aro',37]]){
+const b=document.createElement('button')
+b.textContent=name+' · '+n
+b.onclick=()=>play(n)
+el('pads').append(b)
+}
+async function connect(sysex){
+try{
+const access=await navigator.requestMIDIAccess({sysex})
+const find=ports=>[...ports.values()].find(p=>p.state==='connected'&&/EDRUM/i.test(p.name))
+const input=find(access.inputs),out=find(access.outputs)
+if(!input)throw Error('EDRUM não encontrada')
+input.onmidimessage=({data:d})=>{
+if((d[0]&240)===144&&d[2])el('hit').textContent='Nota '+d[1]+' • Intensidade '+d[2]+'/127'
+if(d[0]===240&&d[1]===126&&d[3]===6&&d[4]===2){clearTimeout(timer);el('reply').textContent=revision(d)+'Identidade recebida • '+Array.from(d,x=>x.toString(16).padStart(2,'0')).join(' ')}}
+await input.open()
+midiOut=out
+el('statusLine').textContent='Conectado a '+input.name+' • Toque um pad'
+el('query').disabled=!out
+if(sysex&&out){clearTimeout(timer);el('reply').textContent='Consultando…';out.send([240,126,127,6,1,247]);timer=setTimeout(()=>el('reply').textContent='Sem resposta à consulta padrão.',4000)}
+}catch(e){el('statusLine').textContent='Falha na conexão ou permissão • '+e.message}}
+el('connect').onclick=()=>connect(false);el('query').onclick=()=>connect(true)
+</script></html>
