@@ -43,3 +43,7 @@ O teste de painel simula DOM, Stimulus, rede e MIDI. O teste Rails usa um banco 
 ## Kits locais
 
 O volume Docker kits mantém o banco principal em /app/storage/kits.sqlite3. Na inicialização e após cada gravação, o servidor de desenvolvimento gera cópias JSON em kits/kit-01.json até kits/kit-20.json para as posições gravadas. Editar essas cópias não altera o banco. A ordem de zones segue app/javascript/drums.js. O nome da posição e a confirmação de gravação aparecem na barra superior.
+
+## Mapeamento por zona
+
+No mapa, selecione uma zona para editar sem disparar a nota. Os valores do visor são anotações por zona em zones[].settings. Campos vazios indicam valores desconhecidos. Apenas a nota e a força participam do teste sonoro. O monitor identifica controles MIDI por canal, sem atribuí-los automaticamente à peça selecionada. Capturar próxima nota aguarda por até 15 segundos uma mensagem Note On de entrada com intensidade positiva. O módulo pode não transmitir notas quando operado apenas pelo painel.

@@ -65,3 +65,15 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);height:92px;o
 #readings{height:auto;max-height:180px;background:var(--bg);padding:12px;border-radius:8px;margin:12px 0;color:var(--mint)}
 #slot{max-width:40%}
 #updateNotice{padding:12px;background:var(--surface);border-bottom:1px solid var(--gold);color:var(--gold)}
+#settings label{display:grid;grid-template-columns:1fr minmax(0,1fr);margin-top:8px}
+#learnStatus{color:var(--mint)}
+#learnStatus:empty{display:none}
+.mapScroll{overflow:auto;max-height:58vh;margin-top:14px}
+#matrix{border-spacing:0;font-size:14px;text-align:left}
+#matrix th,#matrix td{min-width:95px;padding:6px 10px;border-bottom:1px solid var(--edge);max-width:240px;overflow-wrap:anywhere}
+#matrix th{white-space:nowrap;position:sticky;left:0;background:var(--surface)}
+#matrix tr:first-child th{top:0;left:auto;background:var(--bg);z-index:1;padding-block:14px}
+#matrix tr:first-child th:first-child{left:0;z-index:2}
+#matrix tr:hover{background:#203239}
+#matrix button{font-size:14px}
+.layout>section{align-self:start}

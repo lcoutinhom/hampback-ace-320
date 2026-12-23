@@ -4,6 +4,14 @@ import {zones, strike, revision} from 'drums'
 
 const $ = id => document.getElementById(id)
 const show = (id,text) => { $(id).textContent=text }
+const parameters={
+  sound:'Timbre / nº', volume:'Volume', pitch:'Afinação', pan:'Panorama',
+  decay:'Decaimento', reverb:'Reverb', chorus:'Chorus', sensitivity:'Sensibilidade',
+  threshold:'Limiar', curve:'Curva', crosstalk:'Diafonia', retrigger:'Retrigger', other:'Outros'
+}
+const controlNames={0:'Banco MSB',1:'Modulação',4:'Pedal',6:'Entrada de dados',7:'Volume do canal',
+  10:'Panorama',11:'Expressão',32:'Banco LSB',64:'Sustentação',91:'Efeito 1',93:'Efeito 3',
+  98:'NRPN LSB',99:'NRPN MSB',100:'RPN LSB',101:'RPN MSB'}
 const app = Application.start()
 
 app.register('studio',class extends Controller {
@@ -23,6 +31,7 @@ app.register('studio',class extends Controller {
       setTimeout(()=>URL.revokeObjectURL(a.href),1000)
     }
     this.setupPads()
+    this.setupMap()
     for(const [id,size] of [['slot',20],['channel',16]]){
       $(id).replaceChildren()
       for(let i=1;i<=size;i++) $(id).add(new Option(id==='slot'?this.slotName(i):i,i))
@@ -106,9 +115,72 @@ app.register('studio',class extends Controller {
       return button
     })
   }
+  setupMap(){
+    this.fields={}
+    $('settings').replaceChildren()
+    for(const [key,name] of Object.entries(parameters)){
+      const label=document.createElement('label')
+      label.textContent=name
+      const field=document.createElement('input')
+      field.maxLength=80
+      field.placeholder='—'
+      field.oninput=e=>{
+        this.current.settings??={}
+        this.current.settings[key]=e.target.value
+        this.change()
+      }
+      label.append(field)
+      $('settings').append(label)
+      this.fields[key]=field
+    }
+    const table=$('matrix')
+    table.replaceChildren()
+    const header=document.createElement('tr')
+    for(const label of ['Zona','Nota','Força','Som identificado','Timbre desejado',...Object.values(parameters)]){
+      const th=document.createElement('th')
+      th.textContent=label
+      header.append(th)
+    }
+    table.append(header)
+    this.cells=zones.map(([name,part],i)=>{
+      const tr=document.createElement('tr')
+      const first=document.createElement('th')
+      const btn=document.createElement('button')
+      btn.textContent=name+' · '+part
+      btn.onclick=()=>{
+        this.index=i
+        this.render()
+        $('editor').scrollIntoView({block:'start'})
+        $('note').focus({preventScroll:true})
+      }
+      first.append(btn)
+      tr.append(first)
+      table.append(tr)
+      return Array.from({length:4+Object.keys(parameters).length},()=>{
+        const td=document.createElement('td')
+        tr.append(td)
+        return td
+      })
+    })
+    $('learn').onclick=()=>{
+      if(this.learning){this.stopLearning();return}
+      if(!this.input){show('learnStatus','Conecte a EDRUM primeiro.');return}
+      show('learnStatus','Aguardando uma nota de entrada por 15 s. Sem pads, use os botões − e +.')
+      show('learn','Cancelar captura')
+      this.learning=setTimeout(()=>this.stopLearning('Nenhuma nota recebida.'),15000)
+    }
+  }
+  stopLearning(message=''){
+    clearTimeout(this.learning)
+    this.learning=null
+    show('learn','Capturar próxima nota MIDI')
+    show('learnStatus',message)
+  }
   get current(){return this.rows[this.index]}
   render(){
+    this.stopLearning()
     const row=this.current
+    for(const [key,field] of Object.entries(this.fields)) field.value=row.settings?.[key]??''
     show('zone',zones[this.index].slice(0,2).join(' · '))
     for(const key of ['level','voice','note']) $(key).value=row[key]
     $('confirmed').checked=row.confirmed
@@ -117,6 +189,9 @@ app.register('studio',class extends Controller {
   refresh(){
     this.buttons.forEach((button,i)=>{
       const row=this.rows[i]
+      const values=[row.note,row.level+'%',row.confirmed?'Sim':'Pendente',row.voice,
+        ...Object.keys(parameters).map(key=>row.settings?.[key])]
+      this.cells[i].forEach((cell,j)=>{cell.textContent=String(values[j]??'')||'—'})
       button.textContent=zones[i][1]+' · '+row.note+(row.confirmed?' ✓':'')
       button.setAttribute('aria-label',zones[i][0]+' '+button.textContent)
       button.setAttribute('aria-pressed',String(this.index===i))
@@ -147,9 +222,10 @@ app.register('studio',class extends Controller {
     $('note').value=this.current.note
   }
   lock(value){
+    if(value) this.stopLearning()
     this.busy=value
     $('drums').style.pointerEvents=value?'none':''
-    for(const id of ['slot','save','name','editor','pads','drums','switchZone']) $(id).inert=value
+    for(const id of ['slot','save','name','editor','pads','matrix','drums','switchZone']) $(id).inert=value
   }
   async load(slot){
     this.lock(true)
@@ -224,8 +300,15 @@ app.register('studio',class extends Controller {
     if(version) set('Identidade','DREAM · Revisão '+version)
     else if(status===240) set('SysEx sem identificação',data.length+' bytes')
     else if((status>>4)===12) set(ch+'Programa MIDI',key)
-    else if((status>>4)===11) set(ch+'CC '+key,value)
+    else if((status>>4)===11) set(ch+'CC '+key+(controlNames[key]?' · '+controlNames[key]:''),value)
+    else if((status>>4)===14) set(ch+'Pitch bend',(value<<7)+key-8192)
+    else if((status>>4)===13) set(ch+'Pressão do canal',key)
+    else if((status>>4)===10) set(ch+'Pressão da nota '+key,value)
     else if((status>>4)===9&&value) set(ch+'Última nota',key+' · intensidade '+value)
+    if(this.learning&&(status>>4)===9&&value>0){
+      this.tune(key)
+      this.stopLearning(ch+'Nota '+key+' recebida. Confira antes de salvar.')
+    }
     this.capture.push({time:new Date().toISOString(),bytes:Array.from(data)})
     if(this.capture.length>500) this.capture.shift()
     $('exportCapture').disabled=false
@@ -233,6 +316,7 @@ app.register('studio',class extends Controller {
     show('readings',Array.from(this.values,([k,v])=>k+'  →  '+v).join('\n')||'Mensagem sem identificação. Consulte o monitor MIDI.')
   }
   detach(){
+    this.stopLearning()
     clearTimeout(this.timer)
     if(this.input) this.input.onmidimessage=null
     if(this.access) this.access.onstatechange=null

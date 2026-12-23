@@ -15,7 +15,7 @@ class KitsController < ActionController::Base
 
   def update
     kit = Kit.find_or_initialize_by(id: params[:id])
-    fields = params.permit(:name, zones: [:note, :level, :voice, :confirmed])
+    fields = params.permit(:name, zones: [:note, :level, :voice, :confirmed, {settings: Profile::SETTINGS}])
     if kit.update(fields.to_h)
       render json: {kit: kit, exported: kit.export_file}
     else

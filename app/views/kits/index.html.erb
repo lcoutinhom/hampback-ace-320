@@ -18,6 +18,11 @@
     <pre id="readings" aria-live="polite">Aguardando dados da EDRUM</pre>
     <div class="line"><button id="resetCapture">Limpar leitura</button><button id="exportCapture" disabled>Baixar captura MIDI (.json)</button></div>
   </details>
+  <details class="module">
+    <summary>Mapa das 17 zonas · kit local</summary>
+    <p>Selecione uma linha para editar sem tocar. Um traço indica que o valor ainda não foi registrado.</p>
+    <div class="mapScroll" tabindex="0"><table id="matrix"></table></div>
+  </details>
   <div class="layout">
     <section>
       <div class="line"><h1>Bateria virtual</h1><span id="count"></span></div>
@@ -36,11 +41,18 @@
         <label for="note">Nota MIDI</label>
         <div class="step"><button id="minus" aria-label="Nota anterior">−</button><input id="note" type="number" min="0" max="127"><button id="plus" aria-label="Próxima nota">+</button></div>
         <button id="play" class="primary">▶ Ouvir nota</button>
+        <button id="learn">Capturar próxima nota MIDI</button>
+        <small id="learnStatus" role="status"></small>
         <label class="check"><input id="confirmed" type="checkbox"> Identifiquei este som</label>
-        <label class="slider">Nível <input id="level" type="range" min="1" max="100"><output id="gain"></output></label>
+        <label class="slider">Força do teste <input id="level" type="range" min="1" max="100"><output id="gain"></output></label>
         <label for="voice">Timbre desejado</label>
         <input id="voice" maxlength="80" placeholder="Ex. madeira, ataque seco">
         <p>As notas iniciais são sugestões. O nível escala a força do teste. O kit fica salvo no computador.</p>
+        <details open>
+          <summary>Valores do visor · registro manual</summary>
+          <p>Copie os valores que encontrar no ACE-3. Deixe em branco os ajustes ausentes. Estes campos servem para consulta e não alteram o som.</p>
+          <div id="settings"></div>
+        </details>
       </section>
       <section>
         <div class="line"><h2>Monitor MIDI</h2><button id="query" disabled>Identificar</button></div>
