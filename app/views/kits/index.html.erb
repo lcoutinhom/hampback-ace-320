@@ -68,6 +68,11 @@
   </section>
   <div id="midiView" class="layout" hidden>
     <section>
+      <h1>Diagnóstico USB</h1>
+      <p>Permita SysEx para consultar a identidade, os recursos MIDI-CI e o nome da amostra 0. Nenhum som ou ajuste será gravado no módulo. O resultado substitui o último relatório no computador.</p>
+      <button id="probe" class="primary">Testar USB</button>
+      <output id="probeStatus" role="status">Aguardando teste</output>
+      <pre id="probeResults"></pre>
       <div class="line"><h1>Dados do módulo</h1><span id="captureCount">0 mensagens</span></div>
       <p>Troque de kit ou ajuste um controle no ACE-3. Aqui aparecem os últimos valores recebidos nesta conexão.</p>
       <pre id="readings" aria-live="polite">Aguardando dados da EDRUM</pre>

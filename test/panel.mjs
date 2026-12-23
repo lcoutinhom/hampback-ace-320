@@ -110,3 +110,35 @@ panel.disconnect()
 elements.resetCapture.onclick()
 await panel.checkVersion()
 assert.equal(reloads,1)
+// Simulate the module, including the browser's matching MIDI-CI destination.
+output.send=bytes=>{
+  let data
+  if(bytes[3]===6) data=Buffer.from('f07e7f060200200000071d29312e3134f7','hex')
+  if(bytes[3]===13) data=[240,126,127,13,113,2,7,6,5,4,...bytes.slice(6,10),0,32,0,0,7,29,41,49,46,49,52,8,0,4,0,0,0,0,247]
+  if(bytes[3]===5) data=[240,126,127,5,3,0,0,0,4,75,105,99,107,247]
+  queueMicrotask(()=>input.onmidimessage({data}))
+}
+await elements.probe.onclick()
+assert.equal(kits['/usb-report'].sample,'Kick')
+assert.match(kits['/usb-report'].identity,/1\.14/)
+assert.match(kits['/usb-report'].discovery,/anunciado/)
+assert.match(elements.probeStatus.textContent,/salvo/)
+panel.disconnect()
+console.log('Diagnóstico USB simulado OK')
+const realTimer=context.setTimeout
+context.setTimeout=fn=>setTimeout(fn,1)
+const queries=[]
+output.send=bytes=>{
+  queries.push(bytes[3])
+  if(bytes[3]===6) input.onmidimessage({data:Buffer.from('f07e7f060200200000071d29312e3134f7','hex')})
+}
+await elements.probe.onclick()
+assert.deepEqual(queries,[6,13,5])
+assert.match(kits['/usb-report'].sample,/Sem resposta/)
+queries.length=0
+output.send=bytes=>queries.push(bytes[3])
+await elements.probe.onclick()
+assert.deepEqual(queries,[6])
+assert.match(elements.probeStatus.textContent,/não confirmada/)
+panel.disconnect()
+context.setTimeout=realTimer

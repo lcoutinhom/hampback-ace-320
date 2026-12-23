@@ -1,6 +1,6 @@
 import '@hotwired/turbo-rails'
 import {Application, Controller} from '@hotwired/stimulus'
-import {zones, strike, revision} from 'drums'
+import {zones, strike, revision, usbQueries, usbReply} from 'drums'
 
 const $ = id => document.getElementById(id)
 const show = (id,text) => { $(id).textContent=text }
@@ -63,6 +63,7 @@ app.register('studio',class extends Controller {
     }
     $('connect').onclick=()=>this.link(false)
     $('query').onclick=()=>this.link(true)
+    $('probe').onclick=()=>this.diagnose()
     this.warn=e=>{if(this.dirty){e.preventDefault();e.returnValue=true}}
     window.addEventListener('beforeunload',this.warn)
     $('reload').onclick=()=>window.location.reload()
@@ -361,14 +362,61 @@ app.register('studio',class extends Controller {
     show('captureCount',this.capture.length+' de até 500 mensagens')
     show('readings',Array.from(this.values,([k,v])=>k+'  →  '+v).join('\n')||'Mensagem sem identificação. Consulte o monitor MIDI.')
   }
+  async diagnose(){
+    const status=text=>show('probeStatus',text)
+    const names={identity:'Identidade',discovery:'Recursos',sample:'Amostra 0'}
+    const results={}
+    $('probe').disabled=$('connect').disabled=$('query').disabled=true
+    status('Aguardando permissão SysEx…')
+    show('probeResults','')
+    try{
+      if(!await this.link(true,true)) return status('Confira o USB e a permissão SysEx.')
+      const port=this.out
+      const muid=Array.from({length:4},()=>Math.floor(Math.random()*126)+1)
+      for(const [kind,bytes] of Object.entries(usbQueries(muid))){
+        status('Consultando · '+names[kind])
+        results[kind]=await new Promise(resolve=>{
+          const finish=value=>{
+            clearTimeout(timeout)
+            this.pendingUsb=null
+            resolve(value)
+          }
+          const timeout=setTimeout(()=>finish('Sem resposta em 4 s'),4000)
+          this.pendingUsb=data=>{
+            if(!data) return finish(null)
+            const reply=usbReply(kind,data,muid)
+            if(reply!==null) finish(reply)
+          }
+          try{port.send(bytes)}
+          catch(error){finish(null)}
+        })
+        if(!results[kind]||this.out!==port) return status('Teste interrompido. Reconecte o módulo.')
+        show('probeResults',Object.entries(results).map(([k,v])=>names[k]+' · '+v).join('\n'))
+        if(kind==='identity'&&!results[kind].startsWith('DREAM')){
+          return status('Identidade DREAM não confirmada. Verifique o módulo e a permissão SysEx.')
+        }
+      }
+      const response=await fetch('/usb-report',{
+        method:'POST',
+        headers:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name=csrf-token]').content},
+        body:JSON.stringify(results)
+      })
+      status(response.ok?'Relatório salvo em kits/diagnostico-usb.json':'Resultado na tela. Falha ao salvar o relatório.')
+    }catch{status('Falha no teste ou na gravação local. Confira os resultados acima.')}
+    finally{
+      $('probe').disabled=$('connect').disabled=false
+      $('query').disabled=!this.out
+    }
+  }
   detach(){
+    this.pendingUsb?.(null)
     this.stopLearning()
     clearTimeout(this.timer)
     if(this.input) this.input.onmidimessage=null
     if(this.access) this.access.onstatechange=null
     this.input=this.out=this.access=null
   }
-  async link(sysex){
+  async link(sysex,diagnostic=false){
     if(!navigator.requestMIDIAccess){show('connection','Use Chrome ou Edge em localhost');return}
     try{
       const access=await navigator.requestMIDIAccess({sysex})
@@ -382,7 +430,7 @@ app.register('studio',class extends Controller {
       show('connection','EDRUM conectada')
       show('connect','Reconectar')
       show('guide','Toque na bateria para ouvir pelo fone do módulo.')
-      $('query').disabled=false
+      $('query').disabled=diagnostic
       access.onstatechange=()=>{
         if([input,out].some(port=>port.state==='disconnected')){
           this.detach()
@@ -393,6 +441,7 @@ app.register('studio',class extends Controller {
         }
       }
       input.onmidimessage=({data})=>{
+        this.pendingUsb?.(data)
         this.receive(data)
         const version=revision(data)
         if(version){
@@ -401,6 +450,7 @@ app.register('studio',class extends Controller {
         }
         if(data[0]<248) this.log('← '+Array.from(data.slice(0,32),n=>n.toString(16).padStart(2,'0')).join(' '))
       }
+      if(diagnostic) return true
       if(sysex){
         show('identity','Consultando…')
         this.timer=setTimeout(()=>show('identity','Sem resposta em 4 s'),4000)

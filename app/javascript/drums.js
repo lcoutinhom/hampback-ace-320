@@ -23,3 +23,32 @@ export function strike(port,channel,note,velocity){
   port.send([143+channel,note,velocity])
   port.send([127+channel,note,0],performance.now()+180)
 }
+
+// Only universal non-real-time inquiries. Never transmit sample data.
+export function usbQueries(muid){
+  return {
+    identity:[0xf0,0x7e,0x7f,6,1,0xf7],
+    discovery:[0xf0,0x7e,0x7f,0x0d,0x70,2,...muid,127,127,127,127,
+      0x7d,0,0, 0,0, 0,0, 1,0,0,0, 0, 0,4,0,0, 0,0xf7],
+    sample:[0xf0,0x7e,0x7f,5,4,0,0,0xf7]
+  }
+}
+
+export function usbReply(kind,d,muid){
+  if(d[0]!==240||d[1]!==126||d[d.length-1]!==247) return null
+  if(kind==='identity'){
+    const version=revision(d)
+    return version?'DREAM · '+version:null
+  }
+  if(kind==='discovery'&&d[3]===13&&d[4]===113&&
+     ((d[5]===1&&d.length===31)||(d[5]===2&&d.length===33))&&
+     muid.every((b,i)=>d[i+10]===b)){
+    return 'MIDI-CI · Property Exchange '+(d[25]&8?'anunciado':'não anunciado')
+  }
+  if(kind==='sample'&&d[3]===5&&d[4]===3&&d[5]===0&&d[6]===0){
+    const offset=8+d[7]
+    if(offset+2+d[offset]!==d.length) return null
+    return String.fromCharCode(...d.slice(offset+1,-1)).trim()||'Resposta sem nome'
+  }
+  return null
+}

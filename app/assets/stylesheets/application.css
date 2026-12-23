@@ -125,3 +125,5 @@ nav button[aria-pressed=true]{background:#213e3b;color:var(--mint);border-color:
   #matrix button{font-size:13px;padding:6px}
 }
 @media(prefers-reduced-motion:reduce){button{transition:none}}
+#probe{margin:14px 12px 8px 0}
+#probeResults{height:auto;color:var(--mint);border-bottom:1px solid var(--edge);padding-bottom:14px;margin-bottom:18px}
