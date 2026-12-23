@@ -14,8 +14,10 @@
   <div class="layout">
     <section>
       <div class="line"><h1>Bateria virtual</h1><span id="count"></span></div>
-      <p>Toque uma zona para ouvir e ajustar. Comece com o volume do módulo baixo.</p>
-      <div id="pads"></div>
+      <p>Toque no centro ou na borda de cada peça. Comece com o volume do módulo baixo.</p>
+      <%= render "drums" %>
+      <div class="line" id="selection"><output id="selected"></output><button id="switchZone">Alternar zona</button></div>
+      <details><summary>Lista de zonas e notas</summary><div id="pads"></div></details>
       <div class="line"><label>Canal <select id="channel"></select></label>
         <label class="slider">Intensidade <input type="range" id="velocity" min="1" max="127" value="65"><output id="strength">65</output></label>
       </div>

@@ -1,0 +1,66 @@
+<svg id="drums" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 570" width="800" height="570" aria-label="Bateria vista pelo músico" font-family="DejaVu Sans,sans-serif" text-anchor="middle" font-weight="bold" font-size="17">
+  <defs>
+    <% {chrome: %w[485469 f4f8ff 7f90a7 313846 9baec3], brass: %w[98521f ffde85 b17932 f9cc72 854619], shell: %w[081922 14626a 30878a 184450 07121d]}.each do |id,colors| %>
+      <linearGradient id="<%= id %>" x2="100%" y2="25%">
+        <% colors.each_with_index do |color,i| %><stop offset="<%= i*25 %>%" stop-color="#<%= color %>"/><% end %>
+      </linearGradient>
+    <% end %>
+    <radialGradient id="mesh"><stop stop-color="#f4f4ed"/><stop offset=".8" stop-color="#c4cdd5"/><stop offset="1" stop-color="#8393a4"/></radialGradient>
+    <radialGradient id="bell" cx=".35" cy=".25" r=".8"><stop stop-color="#fff4bf"/><stop offset=".6" stop-color="#c59245"/><stop offset="1" stop-color="#744116"/></radialGradient>
+    <pattern id="weave" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 0H3M0 0V3" stroke="#182537" stroke-opacity=".13"/></pattern>
+    <g id="pedal">
+      <rect x="-26" width="52" height="125" rx="12" fill="#080b11" stroke="#4e5967" stroke-width="3"/>
+      <rect x="-19" y="7" width="38" height="110" rx="16" fill="url(#chrome)"/>
+      <rect x="-14" y="12" width="28" height="99" rx="12" fill="#252f3d"/>
+      <% 9.times do |i| %><path d="M-10 <%= 24+i*8 %>l10 5 10-5" stroke="#8395a7" fill="none" stroke-width="2"/><% end %>
+    </g>
+  </defs>
+  <g stroke-linecap="round" fill="none">
+    <% [['#05080d',18],['#687989',10],['#d8e5ef',3]].each do |color,w| %>
+      <path stroke="<%= color %>" stroke-width="<%= w %>" d="M100 274L173 103 287 228H503L610 100 696 266 600 425 502 227M284 228L244 395 105 274 138 425M246 395l-49 92m49-92 60 87M600 425l77 70m-77-70-46 93M400 152V430"/>
+    <% end %>
+  </g>
+  <g xmlns:xlink="http://www.w3.org/1999/xlink">
+    <use xlink:href="#pedal" transform="translate(400 392)"/>
+    <use xlink:href="#pedal" transform="translate(125 373) rotate(-12)"/>
+  </g>
+  <g data-zone="16">
+    <rect x="293" y="34" width="214" height="174" rx="22" fill="url(#shell)" stroke="#10161c" stroke-width="8"/>
+    <% [40,52,149].each do |y| %><rect x="290" y="<%= y %>" width="220" height="8" rx="4" fill="url(#chrome)"/><% end %>
+    <% [308,342,458,492].each do |x| %><rect x="<%= x %>" y="55" width="7" height="92" fill="url(#chrome)"/><% end %>
+    <rect x="375" y="390" width="50" height="128" fill="transparent"/>
+    <text x="400" y="109" fill="white">Bumbo</text>
+    <path d="M400 397V311" stroke="#b2c0cd" stroke-width="8"/>
+    <rect x="380" y="289" width="40" height="35" rx="8" fill="url(#mesh)"/>
+  </g>
+  <% [['Tom 1',301,220,86,8],['Tom 2',499,220,86,10],['Caixa',259,406,101,12],['Surdo',574,425,106,14]].each do |name,x,y,r,id| %>
+    <g transform="translate(<%= x %> <%= y %>)">
+      <circle cy="16" r="<%= r %>" fill="url(#shell)" stroke="#060b12" stroke-width="5"/>
+      <circle r="<%= r %>" fill="url(#chrome)" stroke="#09111c" stroke-width="4"/>
+      <circle r="<%= r-7 %>" fill="#232e3c"/>
+      <circle r="<%= r-18 %>" fill="url(#mesh)" stroke="#070e16" stroke-width="5"/>
+      <circle r="<%= r-18 %>" fill="url(#weave)"/>
+      <% 10.times do |j| %>
+        <g transform="rotate(<%= j*36 %>) translate(0 -<%= r-10 %>)">
+          <rect x="-6" y="-9" width="12" height="17" rx="4" fill="url(#chrome)"/>
+          <circle r="3" fill="#121b2a"/>
+        </g>
+      <% end %>
+      <text y="6" fill="#182635"><%= name %></text>
+      <circle data-zone="<%= id+1 %>" r="<%= r %>" fill="transparent"/>
+      <circle data-zone="<%= id %>" r="<%= r-21 %>" fill="transparent"/>
+    </g>
+  <% end %>
+  <% [['Chimbal',101,285,85,0],['Crash 1',161,106,94,2],['Crash 2',633,101,90,4],['Ride',690,273,99,6]].each do |name,x,y,r,id| %>
+    <g transform="translate(<%= x %> <%= y %>) scale(1 .9)">
+      <circle cy="<%= id.zero? ? 11 : 6 %>" r="<%= r %>" fill="#71431f" stroke="#0b0e14" stroke-width="4"/>
+      <circle r="<%= r %>" fill="url(#brass)" stroke="#f9da90" stroke-width="2"/>
+      <% (26...r).step(3) do |n| %><circle r="<%= n %>" stroke="#60330b" stroke-opacity=".32" fill="none"/><% end %>
+      <circle r="<%= r-22 %>" stroke="#ffe6a2" fill="none" opacity=".7"/>
+      <circle r="25" fill="url(#bell)"/><circle r="12" fill="#252932"/><circle r="6" fill="url(#chrome)"/>
+      <text y="50" fill="#231509"><%= name %></text>
+      <circle data-zone="<%= id+1 %>" r="<%= r %>" fill="transparent"/>
+      <circle data-zone="<%= id %>" r="<%= r-22 %>" fill="transparent"/>
+    </g>
+  <% end %>
+</svg>

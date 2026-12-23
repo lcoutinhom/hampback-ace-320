@@ -45,6 +45,14 @@ app.register('studio',class extends Controller {
     this.detach()
   }
   setupPads(){
+    this.targets=Array.from($('drums').querySelectorAll('[data-zone]'))
+    for(const target of this.targets){
+      const i=Number(target.dataset.zone)
+      target.onclick=()=>this.buttons[i].onclick()
+    }
+    $('switchZone').onclick=()=>{
+      if(this.index<16) this.buttons[this.index ^ 1].onclick()
+    }
     $('pads').replaceChildren()
     let pad
     this.buttons=zones.map(([name,part],i)=>{
@@ -82,6 +90,14 @@ app.register('studio',class extends Controller {
       button.setAttribute('aria-pressed',String(this.index===i))
       button.parentElement.classList.toggle('active',Math.floor(i/2)===Math.floor(this.index/2))
     })
+    for(const target of this.targets){
+      const i=Number(target.dataset.zone)
+      target.classList.toggle('playing',i===this.index)
+      target.setAttribute('aria-label',this.buttons[i].getAttribute('aria-label'))
+    }
+    show('selected',zones[this.index].slice(0,2).join(' · ')+' · '+this.current.note)
+    $('switchZone').hidden=this.index===16
+    if(this.index<16) show('switchZone','Tocar '+zones[this.index ^ 1][1].toLowerCase())
     show('gain',this.current.level+'%')
     show('count',this.rows.filter(r=>r.confirmed).length+'/17 identificadas')
   }
@@ -99,7 +115,8 @@ app.register('studio',class extends Controller {
     $('note').value=this.current.note
   }
   lock(value){
-    for(const id of ['slot','save','name','editor','pads']) $(id).inert=value
+    $('drums').style.pointerEvents=value?'none':''
+    for(const id of ['slot','save','name','editor','pads','drums','switchZone']) $(id).inert=value
   }
   async load(slot){
     this.lock(true)

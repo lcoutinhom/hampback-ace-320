@@ -6,6 +6,8 @@ import * as drums from '../app/javascript/drums.js'
 
 class Element {
   children=[]
+  style={}
+  getAttribute(key){return this[key]}
   classList={toggle(){}}
   append(child){ this.children.push(child);child.parentElement=this }
   replaceChildren(){this.children=[]}
@@ -14,6 +16,8 @@ class Element {
 }
 const html=fs.readFileSync('app/views/kits/index.html.erb','utf8')
 const elements=Object.fromEntries([...html.matchAll(/id="(\w+)"/g)].map(m=>[m[1],new Element()]))
+const targets=Array.from({length:17},(_,zone)=>Object.assign(new Element(),{dataset:{zone}}))
+elements.drums=Object.assign(new Element(),{querySelectorAll:()=>targets})
 const sent=[], kits={}
 const input={state:'connected',name:'EDRUM',open(){}}
 const output={...input,send(data){sent.push(data)}}
@@ -35,8 +39,16 @@ await new Promise(resolve=>setImmediate(resolve))
 assert.equal(panel.buttons.length,17)
 elements.velocity.value=65
 await panel.link(false)
-panel.buttons[12].onclick()
+targets[12].onclick()
 assert.deepEqual(sent[0],[153,38,65])
+elements.switchZone.onclick()
+assert.equal(panel.index,13)
+for(let i=0;i<17;i++){
+  targets[i].onclick()
+  assert.equal(panel.index,i)
+  assert.equal(sent.at(-2)[1],drums.zones[i][2])
+}
+targets[12].onclick()
 panel.tune(39)
 await panel.save()
 await panel.load('2')
